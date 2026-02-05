@@ -1,0 +1,91 @@
+﻿<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Lista Banów</title>
+    <style>
+        body { background-color: #121212; color: #ccc; font-family: Tahoma, Arial, sans-serif; font-size: 13px; margin: 0; padding: 20px; }
+        h2 { color: #ff4444; border-bottom: 2px solid #333; padding-bottom: 10px; margin-top: 0; text-align: center; }
+        table { width: 100%; border-collapse: collapse; background: #1e1e1e; box-shadow: 0 0 10px rgba(0,0,0,0.5); }
+        th { background: #333; color: #fff; padding: 10px; text-align: left; }
+        td { padding: 8px; border-bottom: 1px solid #2a2a2a; }
+        tr:hover { background: #252525; }
+        .perm { color: #ff4444; font-weight: bold; }
+        .active { color: #44ff44; font-weight: bold; }
+        .expired { color: #777; font-style: italic; }
+        .loading { text-align: center; padding: 20px; color: #888; }
+    </style>
+</head>
+<body>
+
+    <h2>Lista Banów Serwera</h2>
+    <div id="status" class="loading">Pobieranie bazy danych z GitHub...</div>
+
+    <table id="banTable" style="display:none;">
+        <thead>
+            <tr>
+                <th>Data</th>
+                <th>Gracz</th>
+                <th>SteamID</th>
+                <th>Powód</th>
+                <th>Czas</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody id="banList"></tbody>
+    </table>
+
+    <script>
+        // GitHub Pages serwuje pliki w tym samym folderze, wiec to zadziala:
+        fetch('g_abs_bans.txt')
+            .then(response => {
+                if (!response.ok) throw new Error("Brak pliku g_abs_bans.txt");
+                return response.text();
+            })
+            .then(text => {
+                const lines = text.split('\n');
+                const tbody = document.getElementById('banList');
+                const now = Math.floor(Date.now() / 1000);
+                
+                for (let i = lines.length - 1; i >= 0; i--) {
+                    const line = lines[i].trim();
+                    if (!line || line.startsWith(';') || line.startsWith('//')) continue;
+
+                    const parts = line.match(/"([^"]*)"/g);
+                    
+                    if (parts && parts.length >= 7) {
+                        const p = parts.map(s => s.replace(/"/g, ''));
+                        const banTime = parseInt(p[4]);
+                        const duration = parseInt(p[5]);
+                        const expire = parseInt(p[6]);
+                        
+                        const dateStr = new Date(banTime * 1000).toLocaleDateString();
+                        let durStr, statusClass, statusText;
+
+                        if (duration === 0) {
+                            durStr = "Na Zawsze";
+                            statusClass = "perm";
+                            statusText = "AKTYWNY";
+                        } else if (expire > now) {
+                            durStr = duration + " min";
+                            statusClass = "active";
+                            statusText = "AKTYWNY";
+                        } else {
+                            durStr = duration + " min";
+                            statusClass = "expired";
+                            statusText = "Wygasł";
+                        }
+
+                        const row = `<tr class="${statusClass}"><td>${dateStr}</td><td>${p[2]}</td><td>${p[0]}</td><td>${p[3]}</td><td>${durStr}</td><td>${statusText}</td></tr>`;
+                        tbody.innerHTML += row;
+                    }
+                }
+                document.getElementById('status').style.display = 'none';
+                document.getElementById('banTable').style.display = 'table';
+            })
+            .catch(err => {
+                document.getElementById('status').innerHTML = "Błąd: " + err.message;
+            });
+    </script>
+</body>
+</html>
